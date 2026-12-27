@@ -47,7 +47,7 @@ class Screenshot {
         pushCrosshairCursor()
         setupEventMonitor()
         showOverlayWindow(completion: completion)
-        reapplyCrosshairCursorAfterLayout()
+        reapplyCrosshairCursorAfterOverlayAppears()
     }
 
     // MARK: Internal
@@ -146,12 +146,17 @@ class Screenshot {
         NSCursor.crosshair.set()
     }
 
-    /// Showing the overlay can reset the cursor, so set it again once the windows are laid out.
-    private func reapplyCrosshairCursorAfterLayout() {
+    /// Reapplies the crosshair after the overlay covers the frontmost app.
+    ///
+    /// Once its window loses the pointer, that app can restore the arrow, typically within 50 ms.
+    /// The later attempts cover apps that respond slowly.
+    private func reapplyCrosshairCursorAfterOverlayAppears() {
         let sessionID = captureSessionID
-        DispatchQueue.main.async { [weak self] in
-            guard let self, isTakingScreenshot, captureSessionID == sessionID else { return }
-            updateCrosshairCursor()
+        for delay in [0.03, 0.06, 0.15, 0.3, 0.6] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, captureSessionID == sessionID else { return }
+                updateCrosshairCursor()
+            }
         }
     }
 
