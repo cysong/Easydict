@@ -47,7 +47,6 @@ class Screenshot {
         pushCrosshairCursor()
         setupEventMonitor()
         showOverlayWindow(completion: completion)
-        startMaintainingCrosshairCursor()
     }
 
     // MARK: Internal
@@ -116,15 +115,8 @@ class Screenshot {
     /// Tracks whether the crosshair cursor is currently pushed onto the cursor stack.
     private var hasPushedCrosshairCursor = false
 
-    /// Checks the system cursor while capture is active.
+    /// Reapplies the crosshair cursor while capture is active.
     private var cursorTimer: Timer?
-
-    /// An unreadable cursor counts as changed, since setting the crosshair again is harmless.
-    private var isSystemCursorCrosshair: Bool {
-        guard let cursor = NSCursor.currentSystem else { return false }
-        let crosshair = NSCursor.crosshair
-        return cursor.hotSpot == crosshair.hotSpot && cursor.image.size == crosshair.image.size
-    }
 
     private func finishCapture(_ image: NSImage?, screen: NSScreen?, anchor: CGPoint) {
         guard isTakingScreenshot else { return }
@@ -156,14 +148,13 @@ class Screenshot {
         NSCursor.crosshair.set()
     }
 
-    /// Restores the crosshair whenever another app replaces it during capture.
+    /// Keeps the crosshair visible for the whole capture.
     ///
     /// Covering the frontmost app's window makes that app reset the cursor to the arrow at an unpredictable time.
-    /// macOS sends no notification for cursor changes, so the system cursor has to be polled.
+    /// macOS sends no notification for cursor changes, so the crosshair is set repeatedly.
     private func startMaintainingCrosshairCursor() {
         let timer = Timer(timeInterval: 0.01, repeats: true) { [weak self] _ in
-            guard let self, !isSystemCursorCrosshair else { return }
-            updateCrosshairCursor()
+            self?.updateCrosshairCursor()
         }
         // Common modes keep the timer running while a selection is dragged.
         RunLoop.main.add(timer, forMode: .common)
@@ -172,10 +163,13 @@ class Screenshot {
 
     private func pushCrosshairCursor() {
         guard !hasPushedCrosshairCursor else { return }
-        BackgroundCursor.setEnabled(true)
+        let canSetCursorInBackground = BackgroundCursor.setEnabled(true)
         NSCursor.crosshair.push()
         updateCrosshairCursor()
         hasPushedCrosshairCursor = true
+        if canSetCursorInBackground {
+            startMaintainingCrosshairCursor()
+        }
     }
 
     /// Pops the crosshair cursor from the cursor stack after capture finishes.
@@ -290,14 +284,17 @@ extension Screenshot {
 private enum BackgroundCursor {
     // MARK: Internal
 
-    static func setEnabled(_ enabled: Bool) {
-        guard let mainConnection, let setProperty else { return }
+    /// Returns whether macOS accepted the change.
+    @discardableResult
+    static func setEnabled(_ enabled: Bool) -> Bool {
+        guard let mainConnection, let setProperty else { return false }
         let connection = mainConnection()
         let value: CFBoolean = enabled ? kCFBooleanTrue : kCFBooleanFalse
         let result = setProperty(connection, connection, "SetsCursorInBackground" as CFString, value)
         if result != 0 {
             logError("Failed to update background cursor access: \(result)")
         }
+        return result == 0
     }
 
     // MARK: Private
