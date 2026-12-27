@@ -47,7 +47,7 @@ class Screenshot {
         pushCrosshairCursor()
         setupEventMonitor()
         showOverlayWindow(completion: completion)
-        reapplyCrosshairCursorAfterOverlayAppears()
+        startMaintainingCrosshairCursor()
     }
 
     // MARK: Internal
@@ -116,6 +116,16 @@ class Screenshot {
     /// Tracks whether the crosshair cursor is currently pushed onto the cursor stack.
     private var hasPushedCrosshairCursor = false
 
+    /// Checks the system cursor while capture is active.
+    private var cursorTimer: Timer?
+
+    /// An unreadable cursor counts as changed, since setting the crosshair again is harmless.
+    private var isSystemCursorCrosshair: Bool {
+        guard let cursor = NSCursor.currentSystem else { return false }
+        let crosshair = NSCursor.crosshair
+        return cursor.hotSpot == crosshair.hotSpot && cursor.image.size == crosshair.image.size
+    }
+
     private func finishCapture(_ image: NSImage?, screen: NSScreen?, anchor: CGPoint) {
         guard isTakingScreenshot else { return }
         cancelPreviewScreenshotTimer()
@@ -146,18 +156,18 @@ class Screenshot {
         NSCursor.crosshair.set()
     }
 
-    /// Reapplies the crosshair after the overlay covers the frontmost app.
+    /// Restores the crosshair whenever another app replaces it during capture.
     ///
-    /// Once its window loses the pointer, that app can restore the arrow, typically within 50 ms.
-    /// The later attempts cover apps that respond slowly.
-    private func reapplyCrosshairCursorAfterOverlayAppears() {
-        let sessionID = captureSessionID
-        for delay in [0.03, 0.06, 0.15, 0.3, 0.6] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, captureSessionID == sessionID else { return }
-                updateCrosshairCursor()
-            }
+    /// Covering the frontmost app's window makes that app reset the cursor to the arrow at an unpredictable time.
+    /// macOS sends no notification for cursor changes, so the system cursor has to be polled.
+    private func startMaintainingCrosshairCursor() {
+        let timer = Timer(timeInterval: 0.01, repeats: true) { [weak self] _ in
+            guard let self, !isSystemCursorCrosshair else { return }
+            updateCrosshairCursor()
         }
+        // Common modes keep the timer running while a selection is dragged.
+        RunLoop.main.add(timer, forMode: .common)
+        cursorTimer = timer
     }
 
     private func pushCrosshairCursor() {
@@ -171,6 +181,8 @@ class Screenshot {
     /// Pops the crosshair cursor from the cursor stack after capture finishes.
     private func popCrosshairCursor() {
         guard hasPushedCrosshairCursor else { return }
+        cursorTimer?.invalidate()
+        cursorTimer = nil
         NSCursor.pop()
         BackgroundCursor.setEnabled(false)
         hasPushedCrosshairCursor = false
