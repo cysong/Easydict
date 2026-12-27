@@ -47,6 +47,7 @@ class Screenshot {
         pushCrosshairCursor()
         setupEventMonitor()
         showOverlayWindow(completion: completion)
+        reapplyCrosshairCursorAfterLayout()
     }
 
     // MARK: Internal
@@ -145,8 +146,18 @@ class Screenshot {
         NSCursor.crosshair.set()
     }
 
+    /// Showing the overlay can reset the cursor, so set it again once the windows are laid out.
+    private func reapplyCrosshairCursorAfterLayout() {
+        let sessionID = captureSessionID
+        DispatchQueue.main.async { [weak self] in
+            guard let self, isTakingScreenshot, captureSessionID == sessionID else { return }
+            updateCrosshairCursor()
+        }
+    }
+
     private func pushCrosshairCursor() {
         guard !hasPushedCrosshairCursor else { return }
+        BackgroundCursor.setEnabled(true)
         NSCursor.crosshair.push()
         updateCrosshairCursor()
         hasPushedCrosshairCursor = true
@@ -156,6 +167,7 @@ class Screenshot {
     private func popCrosshairCursor() {
         guard hasPushedCrosshairCursor else { return }
         NSCursor.pop()
+        BackgroundCursor.setEnabled(false)
         hasPushedCrosshairCursor = false
     }
 
@@ -249,6 +261,40 @@ extension Screenshot {
         } catch {
             logError("Failed to prune diagnostic screenshots: \(error)")
         }
+    }
+}
+
+// MARK: - BackgroundCursor
+
+/// Lets the app change the cursor while another app stays active.
+///
+/// The overlay never activates Easydict, and macOS ignores `NSCursor` changes from inactive apps.
+/// No public API lifts that limit. If the private symbols are missing, the cursor keeps its default behavior.
+private enum BackgroundCursor {
+    // MARK: Internal
+
+    static func setEnabled(_ enabled: Bool) {
+        guard let mainConnection, let setProperty else { return }
+        let connection = mainConnection()
+        let value: CFBoolean = enabled ? kCFBooleanTrue : kCFBooleanFalse
+        let result = setProperty(connection, connection, "SetsCursorInBackground" as CFString, value)
+        if result != 0 {
+            logError("Failed to update background cursor access: \(result)")
+        }
+    }
+
+    // MARK: Private
+
+    private typealias MainConnection = @convention(c) () -> Int32
+    private typealias SetProperty = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+
+    private static let mainConnection: MainConnection? = resolve("CGSMainConnectionID")
+    private static let setProperty: SetProperty? = resolve("CGSSetConnectionProperty")
+
+    private static func resolve<Function>(_ symbol: String) -> Function? {
+        // RTLD_DEFAULT searches CoreGraphics, which AppKit already links.
+        guard let address = dlsym(UnsafeMutableRawPointer(bitPattern: -2), symbol) else { return nil }
+        return unsafeBitCast(address, to: Function.self)
     }
 }
 
