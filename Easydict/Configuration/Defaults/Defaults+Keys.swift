@@ -22,6 +22,8 @@ extension Defaults.Keys {
     // rename `to`
     static let queryToLanguage = Key<TranslationLanguage>("EZConfiguration_kToKey", default: .auto)
 
+    static let commonLanguages = Key<[TranslationLanguage]?>("commonLanguages")
+
     static let firstLanguage = Key<TranslationLanguage>(
         "EZConfiguration_kFirstLanguageKey",
         default: LanguagePreferences.systemPair[0]
@@ -149,7 +151,6 @@ extension Defaults.Keys {
     )
 
     static let enableBetaFeature = Key<Bool>("EZBetaFeatureKey", default: false)
-    static var enableYoudaoOCR = Key<Bool>("enableYoudaoOCR", default: false)
     static var enableCompatibilityReplace = Key<Bool>(
         "replaceWithTranslationInCompatibilityMode",
         default: false

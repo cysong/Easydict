@@ -40,6 +40,16 @@ To restore any of these eight actions, click the clear button at the right end o
 If another Easydict action already uses the combination you want, clear or reassign that action
 first. Then record the combination for the action you are restoring.
 
+### Pin common languages
+
+If you often switch between Chinese, English, and French, open **Settings → Translation → Common Languages**.
+Click **Add Language** to add any that are missing, then drag the three languages to the top of the list.
+The source and target menus share this order. Automatic translation still uses your language preferences.
+
+Click the minus button next to a language to remove it from the list. You can still select it from
+**More Languages**. It appears in the main menu while selected. Click **Restore Defaults** to restore
+the default list with your current first and second languages at the top.
+
 ## Permissions
 
 Grant permissions as needed under System Settings → Privacy & Security (reinstalling the app may require re-granting):
@@ -54,7 +64,7 @@ By default, the lookup icon can appear for any language. To hide it for one or m
 
 ## OCR and text to speech
 
-- **OCR**: uses Apple Vision OCR by default (including QR codes). In Settings → Screenshot, you can enable Youdao fallback or switch to a vision-capable OpenAI / Codex model (math formulas are kept as editable LaTeX).
+- **OCR**: Apple Vision recognizes text and QR codes on your Mac by default. In Settings → Screenshot, you can choose a configured service with an image-capable model, such as OpenAI, Codex, Claude, Gemini, DeepSeek, or a custom OpenAI service. These models can extract formulas as editable LaTeX. If you choose a remote service, Easydict sends the screenshot to that service.
 - **TTS**: supports Apple, Baidu, Bing, Google, and Youdao; configure default voice and auto-play in TTS settings.
 
 Silent Screenshot OCR uses the default source language. Changing the source language in the translation window’s language bar updates this default. If OCR misses text, switch the source language back to automatic detection there and capture the same area again.
